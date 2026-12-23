@@ -162,6 +162,52 @@ export class GameAudio {
     })
   }
 
+  jingle(): void {
+    if (!this.canPlaySfx()) return
+    const now = this.ctx!.currentTime
+    ;[783.99, 783.99, 783.99, 783.99, 783.99, 783.99, 783.99, 1046.5, 659.25, 698.46, 783.99].forEach((freq, i) => {
+      this.tone(freq, 0.2, 0.075, 'triangle', this.sfxGain!, now + i * 0.18)
+      this.tone(freq * 2, 0.12, 0.018, 'sine', this.sfxGain!, now + i * 0.18)
+    })
+  }
+
+  express(): void {
+    if (!this.canPlaySfx()) return
+    const now = this.ctx!.currentTime
+    this.noiseBurst(now, 0.65, 0.045, this.sfxGain!)
+    ;[392, 523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      this.tone(freq, 0.34, 0.055, 'triangle', this.sfxGain!, now + i * 0.11)
+    })
+  }
+
+  rocket(): void {
+    if (!this.canPlaySfx()) return
+    const now = this.ctx!.currentTime
+    this.noiseBurst(now, 0.45, 0.08, this.sfxGain!)
+    ;[196, 246.94, 329.63, 440].forEach((freq, i) => this.tone(freq, 0.25, 0.04, 'sawtooth', this.sfxGain!, now + i * 0.08))
+  }
+
+  trapDrop(): void {
+    if (!this.canPlaySfx()) return
+    const now = this.ctx!.currentTime
+    this.tone(523.25, 0.14, 0.05, 'triangle', this.sfxGain!, now)
+    this.tone(392, 0.18, 0.04, 'triangle', this.sfxGain!, now + 0.08)
+  }
+
+  trapBlast(): void {
+    if (!this.canPlaySfx()) return
+    const now = this.ctx!.currentTime
+    this.noiseBurst(now, 0.3, 0.09, this.sfxGain!)
+    this.tone(130.81, 0.35, 0.08, 'sawtooth', this.sfxGain!, now)
+  }
+
+  stealChristmas(): void {
+    if (!this.canPlaySfx()) return
+    const now = this.ctx!.currentTime
+    this.noiseBurst(now, 0.6, 0.06, this.sfxGain!)
+    ;[392, 311.13, 261.63, 196].forEach((freq, i) => this.tone(freq, 0.4, 0.07, 'sawtooth', this.sfxGain!, now + i * 0.12))
+  }
+
   festivePop(streak = 0): void {
     if (!this.canPlaySfx()) return
     const now = this.ctx!.currentTime
@@ -220,6 +266,29 @@ export class GameAudio {
     const now = this.ctx!.currentTime
     this.tone(880, 0.22, 0.07, 'sine', this.sfxGain!, now)
     this.tone(1318.5, 0.34, 0.05, 'triangle', this.sfxGain!, now + 0.08)
+  }
+
+  playResult(outcome: 'win' | 'loss' | 'draw'): void {
+    if (!this.canPlaySfx()) return
+    const now = this.ctx!.currentTime + 0.03
+    if (outcome === 'win') {
+      ;[523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        this.tone(freq, 0.32, 0.055, 'triangle', this.sfxGain!, now + i * 0.12)
+      })
+      ;[523.25, 659.25, 783.99, 1046.5].forEach((freq) => {
+        this.tone(freq, 0.72, 0.023, 'sine', this.sfxGain!, now + 0.53)
+      })
+      this.noiseBurst(now + 0.53, 0.18, 0.018, this.sfxGain!)
+    } else if (outcome === 'loss') {
+      ;[392, 311.13, 261.63, 196].forEach((freq, i) => {
+        this.tone(freq, 0.34, 0.042, 'sine', this.sfxGain!, now + i * 0.18)
+      })
+      this.tone(98, 0.65, 0.035, 'triangle', this.sfxGain!, now + 0.56)
+    } else {
+      ;[392, 440, 392].forEach((freq, i) => {
+        this.tone(freq, 0.24, 0.035, 'sine', this.sfxGain!, now + i * 0.18)
+      })
+    }
   }
 
   dispose(): void {

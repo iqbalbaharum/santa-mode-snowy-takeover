@@ -1,15 +1,13 @@
 export type TierId = 'suburbs' | 'downtown' | 'blizzard'
-
-export type ScreenId = 'title' | 'play' | 'victory' | 'fail'
-
-export type FailReason = 'battery' | 'time'
+export type Character = 'santa' | 'grinch'
+export type Owner = 0 | 1 | 2
+export type ScreenId = 'title' | 'play' | 'result'
 
 export interface TierConfig {
   id: TierId
   label: string
   grid: number
   time: number
-  chargers: number
   cars: number
   pedestrians: number
   snow: number
@@ -18,96 +16,57 @@ export interface TierConfig {
 }
 
 export interface HudSnapshot {
-  festive: number
-  battery: number
+  santa: number
+  grinch: number
   timeLeft: number
-  charging: boolean
-  streak: number
+  playerCharacter: Character
   seed: number
   paused: boolean
   menuOpen: boolean
-  soundOn: boolean
   musicOn: boolean
   sfxOn: boolean
-  boost: boolean
-  lowBattery: boolean
   alert: string | null
-  chargerHint: { x: number; y: number } | null
-  reindeerConverted: number
-  elvesConverted: number
-  festiveBlocks: number
-  coverage: number
   tierLabel: string
   grid: number
+  santaPowers: { elves: number; jingle: number; express: number; turf: boolean; stunned: number; flying: boolean; elvesActive: boolean; jingleActive: boolean }
+  grinchPowers: { sled: number; trap: number; steal: number; riding: boolean; haste: number; traps: number; santaSlowed: number; stealCharging: boolean }
 }
 
 export interface RunStats {
-  festive: number
-  battery: number
-  timeLeft: number
-  reindeerConverted: number
-  elvesConverted: number
-  festiveBlocks: number
-  coverage: number
+  santa: number
+  grinch: number
+  winner: Character | 'draw'
+  playerCharacter: Character
   seed: number
   tierLabel: string
   grid: number
-  reason?: FailReason
 }
 
 export interface MapBlock {
   x: number
   z: number
-  converted: number
+  santa: number
+  grinch: number
   park: boolean
 }
 
 export interface MapSnapshot {
   extent: number
   blocks: MapBlock[]
-  chargers: { x: number; z: number }[]
   playerX: number
   playerZ: number
-  heading: number
+  playerHeading: number
+  computerX: number
+  computerZ: number
+  computerHeading: number
+  playerCharacter: Character
 }
 
 export const TIERS: Record<TierId, TierConfig> = {
-  suburbs: {
-    id: 'suburbs',
-    label: 'Suburbs 6×6',
-    grid: 6,
-    time: 88,
-    chargers: 3,
-    cars: 24,
-    pedestrians: 26,
-    snow: 900,
-    fog: 0.011,
-    towers: false,
-  },
-  downtown: {
-    id: 'downtown',
-    label: 'Downtown 8×8',
-    grid: 8,
-    time: 105,
-    chargers: 4,
-    cars: 34,
-    pedestrians: 36,
-    snow: 1100,
-    fog: 0.01,
-    towers: true,
-  },
-  blizzard: {
-    id: 'blizzard',
-    label: 'Blizzard 9×9',
-    grid: 9,
-    time: 115,
-    chargers: 4,
-    cars: 40,
-    pedestrians: 42,
-    snow: 1600,
-    fog: 0.016,
-    towers: true,
-  },
+  suburbs: { id: 'suburbs', label: 'Suburbs 6×6', grid: 6, time: 88, cars: 24, pedestrians: 26, snow: 900, fog: 0.011, towers: false },
+  downtown: { id: 'downtown', label: 'Downtown 8×8', grid: 8, time: 105, cars: 34, pedestrians: 36, snow: 1100, fog: 0.01, towers: true },
+  blizzard: { id: 'blizzard', label: 'Blizzard 9×9', grid: 9, time: 115, cars: 40, pedestrians: 42, snow: 1600, fog: 0.016, towers: true },
 }
 
-export const FESTIVE_GOAL = 80
+export const ownerFor = (character: Character): Owner => character === 'santa' ? 1 : 2
+export const otherCharacter = (character: Character): Character => character === 'santa' ? 'grinch' : 'santa'

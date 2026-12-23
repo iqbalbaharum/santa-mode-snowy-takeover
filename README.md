@@ -1,8 +1,6 @@
-# Santa Mode: Snowy Takeover
+# Santa vs Grinch: Territory Match
 
-A playable Three.js + React + TypeScript winter driving game inspired by festive Autopilot visualizations.
-
-Pilot Santa's sleigh through a procedurally generated town, convert grey streets into a snowy holiday neighborhood, and reach 80% Festive before the timer or battery runs out.
+A timed single-player territory game built with Three.js, React, and TypeScript. Choose Santa or Grinch, then compete against the computer to claim the larger share of a winter town. Either side can take territory back; the closer character owns a cell when both are in range. Equal territory at time up is a draw.
 
 ## Play
 
@@ -11,13 +9,19 @@ npm install
 npm run dev
 ```
 
+Choose a character and one of three towns. Their matches last 88, 105, or 115 seconds.
+
 ## Controls
 
-- Desktop: `WASD` or arrow keys to drive, `Space` to boost, `Esc` for menu, `R` to restart the seed
-- Mobile: left drag joystick and right Boost button
+- Desktop: `WASD` or arrow keys to drive, `Esc` for the pause menu, `R` to replay the same town
+- Mobile: drag the on-screen joystick
 
-## Scripts
+Battery, chargers, and unlimited boost have been removed. Collectible power ups are reserved for a later update.
 
-- `npm run dev` — start the Vite dev server
-- `npm run build` — typecheck and produce a production build
-- `npm run preview` — preview the production build
+## Checks
+
+```bash
+npm test
+npm run lint
+npm run build
+```

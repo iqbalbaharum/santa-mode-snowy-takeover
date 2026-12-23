@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { Character } from './types'
 
 const cache = new Map<string, THREE.Material>()
 
@@ -70,13 +71,13 @@ export interface TreeRig {
   festive: THREE.Object3D
 }
 
-export function createSleigh(): SleighRig {
+export function createSleigh(character: Character = 'santa'): SleighRig {
   const group = new THREE.Group()
-  const red = mat(0xd21f2c, { roughness: 0.38, metalness: 0.18 })
-  const redDeep = mat(0x9d1420, { roughness: 0.46, metalness: 0.12 })
+  const red = mat(character === 'santa' ? 0xd21f2c : 0x569b32, { roughness: 0.38, metalness: 0.18 })
+  const redDeep = mat(character === 'santa' ? 0x9d1420 : 0x285c35, { roughness: 0.46, metalness: 0.12 })
   const gold = mat(0xd4af57, { roughness: 0.32, metalness: 0.72, flat: false })
   const dark = mat(0x3a2418, { roughness: 0.7 })
-  const sack = mat(0xc41828, { roughness: 0.55 })
+  const sack = mat(character === 'santa' ? 0xc41828 : 0x54315f, { roughness: 0.55 })
 
   const hull = mesh(new THREE.BoxGeometry(1.85, 0.62, 2.35), red, 0, 0.72, 0.05)
   const nose = mesh(new THREE.BoxGeometry(1.45, 0.42, 0.85), red, 0, 0.62, 1.42)
@@ -106,6 +107,20 @@ export function createSleigh(): SleighRig {
   curlR.rotation.y = Math.PI * 0.5
 
   group.add(hull, nose, back, seat, railL, railR, sackMesh, runnerL, runnerR, skidL, skidR, curlL, curlR)
+
+  const coat = mat(character === 'santa' ? 0xd72834 : 0x647332, { roughness: 0.78 })
+  const face = mat(character === 'santa' ? 0xf2c6aa : 0x8bc44c, { roughness: 0.8 })
+  const hat = mat(character === 'santa' ? 0xd72834 : 0x31492f, { roughness: 0.72 })
+  group.add(mesh(new THREE.SphereGeometry(0.38, 9, 8), coat, 0, 1.55, -0.18))
+  group.add(mesh(new THREE.SphereGeometry(0.28, 9, 8), face, 0, 1.98, -0.12))
+  group.add(mesh(new THREE.ConeGeometry(0.31, 0.56, 9), hat, 0, 2.36, -0.12))
+  if (character === 'santa') {
+    group.add(mesh(new THREE.SphereGeometry(0.21, 8, 7), mat(0xf8f8ee), 0, 1.83, 0.1))
+  } else {
+    const grin = mesh(new THREE.BoxGeometry(0.25, 0.035, 0.04), mat(0x312b25), 0, 1.87, 0.15)
+    grin.rotation.z = -0.13
+    group.add(grin)
+  }
 
   const hitch = mesh(new THREE.BoxGeometry(0.08, 0.08, 1.6), gold, 0, 0.7, 2.3)
   group.add(hitch)
@@ -544,33 +559,6 @@ export function createStreetLamp(): THREE.Group {
   pool.position.set(0.4, 0.21, 0)
   pool.name = 'lampPool'
   group.add(pool)
-  return group
-}
-
-export function createCharger(): THREE.Group {
-  const group = new THREE.Group()
-  const white = mat(0xf4f7fa, { roughness: 0.35, metalness: 0.08, flat: false })
-  const red = mat(0xe12632, { roughness: 0.4, metalness: 0.1 })
-  const glow = mat(0xff3b4a, { emissive: 0xff2a3a, emissiveIntensity: 1.8, roughness: 0.3 })
-  group.add(mesh(new THREE.CylinderGeometry(0.7, 0.85, 0.28, 8), red, 0, 0.14, 0))
-  group.add(mesh(new THREE.BoxGeometry(0.7, 2.6, 0.38), white, 0, 1.5, 0))
-  group.add(mesh(new THREE.BoxGeometry(0.18, 2.1, 0.08), glow, 0, 1.55, 0.22))
-  group.add(mesh(new THREE.BoxGeometry(0.82, 0.16, 0.46), red, 0, 2.85, 0))
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(2.5, 3.35, 48),
-    new THREE.MeshBasicMaterial({
-      color: 0x5dffc8,
-      transparent: true,
-      opacity: 0.12,
-      side: THREE.DoubleSide,
-      depthWrite: false,
-    }),
-  )
-  ring.rotation.x = -Math.PI * 0.5
-  ring.position.y = 0.22
-  ring.renderOrder = 3
-  ring.name = 'chargeRing'
-  group.add(ring)
   return group
 }
 

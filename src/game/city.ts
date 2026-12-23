@@ -33,12 +33,6 @@ export interface BlockSpec {
   trees: TreeSpec[]
 }
 
-export interface ChargerSpec {
-  x: number
-  z: number
-  yaw: number
-}
-
 export interface DashSpec {
   x: number
   z: number
@@ -51,7 +45,6 @@ export interface CityData {
   extent: number
   origin: number
   blocks: BlockSpec[]
-  chargers: ChargerSpec[]
   dashes: DashSpec[]
   startX: number
   startZ: number
@@ -181,49 +174,6 @@ function placeYardTrees(rng: Rng, cx: number, cz: number, buildings: BuildingSpe
   return trees
 }
 
-function farthestChargers(rng: Rng, origin: number, grid: number, count: number): ChargerSpec[] {
-  const candidates: ChargerSpec[] = []
-  for (let ix = 0; ix <= grid; ix += 1) {
-    for (let iz = 0; iz <= grid; iz += 1) {
-      const x = roadCenter(origin, ix)
-      const z = roadCenter(origin, iz)
-      const corner = (ix === 0 || ix === grid) && (iz === 0 || iz === grid)
-      const ox = ix === 0 ? 3.4 : ix === grid ? -3.4 : rng.chance(0.5) ? 3.6 : -3.6
-      const oz = iz === 0 ? 3.4 : iz === grid ? -3.4 : 0
-      candidates.push({
-        x: x + (corner ? ox * 0.15 : ox),
-        z: z + oz,
-        yaw: ox >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
-      })
-    }
-  }
-
-  const chosen: ChargerSpec[] = []
-  const first = candidates[rng.int(0, candidates.length - 1)] as ChargerSpec
-  chosen.push(first)
-
-  while (chosen.length < count) {
-    let best = candidates[0] as ChargerSpec
-    let bestScore = -1
-    for (const candidate of candidates) {
-      if (chosen.some((c) => c.x === candidate.x && c.z === candidate.z)) continue
-      let nearest = Infinity
-      for (const picked of chosen) {
-        const dx = candidate.x - picked.x
-        const dz = candidate.z - picked.z
-        nearest = Math.min(nearest, dx * dx + dz * dz)
-      }
-      if (nearest > bestScore) {
-        bestScore = nearest
-        best = candidate
-      }
-    }
-    chosen.push(best)
-  }
-
-  return chosen
-}
-
 function buildDashes(origin: number, grid: number): DashSpec[] {
   const dashes: DashSpec[] = []
   const extent = cityExtent(grid)
@@ -283,7 +233,6 @@ export function generateCity(seed: number, tier: TierConfig): CityData {
     extent,
     origin,
     blocks,
-    chargers: farthestChargers(rng, origin, grid, tier.chargers),
     dashes: buildDashes(origin, grid),
     startX,
     startZ,
