@@ -72,6 +72,7 @@ export interface TreeRig {
 }
 
 export function createSleigh(character: Character = 'santa'): SleighRig {
+  if (character === 'grinch') return createGrinchCart()
   const group = new THREE.Group()
   const red = mat(character === 'santa' ? 0xd21f2c : 0x569b32, { roughness: 0.38, metalness: 0.18 })
   const redDeep = mat(character === 'santa' ? 0x9d1420 : 0x285c35, { roughness: 0.46, metalness: 0.12 })
@@ -108,19 +109,7 @@ export function createSleigh(character: Character = 'santa'): SleighRig {
 
   group.add(hull, nose, back, seat, railL, railR, sackMesh, runnerL, runnerR, skidL, skidR, curlL, curlR)
 
-  const coat = mat(character === 'santa' ? 0xd72834 : 0x647332, { roughness: 0.78 })
-  const face = mat(character === 'santa' ? 0xf2c6aa : 0x8bc44c, { roughness: 0.8 })
-  const hat = mat(character === 'santa' ? 0xd72834 : 0x31492f, { roughness: 0.72 })
-  group.add(mesh(new THREE.SphereGeometry(0.38, 9, 8), coat, 0, 1.55, -0.18))
-  group.add(mesh(new THREE.SphereGeometry(0.28, 9, 8), face, 0, 1.98, -0.12))
-  group.add(mesh(new THREE.ConeGeometry(0.31, 0.56, 9), hat, 0, 2.36, -0.12))
-  if (character === 'santa') {
-    group.add(mesh(new THREE.SphereGeometry(0.21, 8, 7), mat(0xf8f8ee), 0, 1.83, 0.1))
-  } else {
-    const grin = mesh(new THREE.BoxGeometry(0.25, 0.035, 0.04), mat(0x312b25), 0, 1.87, 0.15)
-    grin.rotation.z = -0.13
-    group.add(grin)
-  }
+  addSantaDriver(group)
 
   const hitch = mesh(new THREE.BoxGeometry(0.08, 0.08, 1.6), gold, 0, 0.7, 2.3)
   group.add(hitch)
@@ -140,6 +129,197 @@ export function createSleigh(character: Character = 'santa'): SleighRig {
   }
 
   return { group, reindeer }
+}
+
+function createGrinchCart(): SleighRig {
+  const group = new THREE.Group()
+  const green = mat(0x174c35, { roughness: 0.55 })
+  const greenLight = mat(0x427d2f, { roughness: 0.68 })
+  const red = mat(0xb9202b, { roughness: 0.56 })
+  const gold = mat(0xe2b548, { roughness: 0.37, metalness: 0.55 })
+  const cream = mat(0xf3dfb6, { roughness: 0.9 })
+  const skin = mat(0x91c934, { roughness: 0.83 })
+  const skinShade = mat(0x6ca72b, { roughness: 0.86 })
+  const hair = mat(0x1d4b27, { roughness: 0.9 })
+  const dark = mat(0x28252b, { roughness: 0.85 })
+  const brown = mat(0x482d25, { roughness: 0.85 })
+  const amber = mat(0xf4b344, { roughness: 0.4 })
+
+  // An open wagon, with wheels and a pull handle instead of sleigh runners.
+  group.add(mesh(new THREE.BoxGeometry(1.95, 0.18, 2.35), red, 0, 0.48, 0))
+  group.add(mesh(new THREE.BoxGeometry(1.72, 0.11, 2.08), green, 0, 0.59, 0))
+  for (const side of [-1, 1]) {
+    group.add(mesh(new THREE.BoxGeometry(0.16, 0.43, 2.35), green, side * 0.91, 0.76, 0))
+    group.add(mesh(new THREE.BoxGeometry(0.12, 0.07, 2.43), gold, side * 0.92, 1.01, 0))
+    group.add(mesh(new THREE.BoxGeometry(0.075, 0.12, 2.38), red, side * 0.99, 0.61, 0))
+  }
+  for (const z of [-1.12, 1.12]) {
+    group.add(mesh(new THREE.BoxGeometry(1.9, 0.43, 0.16), green, 0, 0.76, z))
+    group.add(mesh(new THREE.BoxGeometry(2, 0.07, 0.12), gold, 0, 1.01, z))
+  }
+  group.add(mesh(new THREE.BoxGeometry(1.45, 0.07, 0.07), gold, 0, 0.65, 1.22))
+  group.add(mesh(new THREE.IcosahedronGeometry(0.15, 0), gold, 0, 0.77, 1.22))
+
+  for (const x of [-1.01, 1.01]) {
+    for (const z of [-0.78, 0.78]) {
+      const wheel = mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.17, 10), dark, x, 0.34, z)
+      wheel.rotation.z = Math.PI / 2
+      group.add(wheel)
+      const hub = mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.18, 10), cream, x * 1.045, 0.34, z)
+      hub.rotation.z = Math.PI / 2
+      group.add(hub)
+      const pin = mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.2, 8), red, x * 1.055, 0.34, z)
+      pin.rotation.z = Math.PI / 2
+      group.add(pin)
+    }
+  }
+  // The handle arches up ahead of the cart so it reads from the chase camera.
+  const handleStem = mesh(new THREE.BoxGeometry(0.09, 0.09, 1.2), dark, 0, 1.11, 1.67)
+  handleStem.rotation.x = -0.44
+  group.add(handleStem)
+  group.add(mesh(new THREE.BoxGeometry(0.72, 0.1, 0.1), dark, 0, 1.36, 2.12))
+  for (const x of [-0.35, 0.35]) group.add(mesh(new THREE.BoxGeometry(0.1, 0.3, 0.1), dark, x, 1.25, 2.12))
+
+  const grinch = new THREE.Group()
+  grinch.position.z = -0.16
+  group.add(grinch)
+  const coat = mesh(new THREE.IcosahedronGeometry(0.43, 1), green, 0, 1.47, 0)
+  coat.scale.set(1.04, 1.12, 0.8)
+  grinch.add(coat)
+  grinch.add(mesh(new THREE.BoxGeometry(0.59, 0.1, 0.57), brown, 0, 1.22, 0.02))
+  grinch.add(mesh(new THREE.BoxGeometry(0.16, 0.17, 0.06), gold, 0, 1.22, 0.32))
+  for (const side of [-1, 1]) {
+    const boot = mesh(new THREE.IcosahedronGeometry(0.19, 1), red, side * 0.23, 0.76, 0.23)
+    boot.scale.set(1, 0.72, 1.5)
+    grinch.add(boot)
+    grinch.add(mesh(new THREE.IcosahedronGeometry(0.16, 1), cream, side * 0.23, 0.91, 0.12))
+    const arm = mesh(new THREE.IcosahedronGeometry(0.2, 1), greenLight, side * 0.43, 1.52, 0.25)
+    arm.scale.set(0.82, 1.2, 0.85)
+    arm.rotation.z = side * 0.53
+    grinch.add(arm)
+    grinch.add(mesh(new THREE.IcosahedronGeometry(0.13, 1), cream, side * 0.53, 1.34, 0.44))
+    grinch.add(mesh(new THREE.IcosahedronGeometry(0.11, 1), brown, side * 0.52, 1.27, 0.52))
+  }
+  const collar = mesh(new THREE.IcosahedronGeometry(0.36, 1), cream, 0, 1.76, 0.03)
+  collar.scale.set(1.26, 0.44, 0.9)
+  grinch.add(collar)
+  grinch.add(mesh(new THREE.IcosahedronGeometry(0.14, 1), gold, 0, 1.72, 0.31))
+
+  const head = mesh(new THREE.IcosahedronGeometry(0.3, 1), skin, 0, 2.09, 0.12)
+  head.scale.set(1.04, 1.18, 0.91)
+  grinch.add(head)
+  const chin = mesh(new THREE.IcosahedronGeometry(0.13, 1), skinShade, 0, 1.9, 0.31)
+  chin.scale.set(0.8, 1.2, 0.9)
+  grinch.add(chin)
+  for (const side of [-1, 1]) {
+    const ear = mesh(new THREE.ConeGeometry(0.13, 0.42, 5), skin, side * 0.38, 2.11, 0.08)
+    ear.rotation.z = -side * Math.PI / 2
+    grinch.add(ear)
+    const eye = mesh(new THREE.IcosahedronGeometry(0.067, 1), amber, side * 0.125, 2.16, 0.385)
+    eye.scale.set(1.12, 0.56, 0.5)
+    grinch.add(eye)
+    grinch.add(mesh(new THREE.IcosahedronGeometry(0.022, 1), dark, side * 0.12, 2.16, 0.42))
+    const brow = mesh(new THREE.IcosahedronGeometry(0.11, 1), hair, side * 0.14, 2.26, 0.36)
+    brow.scale.set(1.1, 0.37, 0.5)
+    brow.rotation.z = -side * 0.3
+    grinch.add(brow)
+    const lock = mesh(new THREE.ConeGeometry(0.13, 0.37, 5), hair, side * 0.26, 2.4, 0.18)
+    lock.rotation.z = side * 0.55
+    grinch.add(lock)
+  }
+  grinch.add(mesh(new THREE.IcosahedronGeometry(0.087, 1), skinShade, 0, 2.05, 0.4))
+  const grin = mesh(new THREE.BoxGeometry(0.25, 0.035, 0.035), dark, 0.02, 1.98, 0.38)
+  grin.rotation.z = -0.12
+  grinch.add(grin)
+  const hatBrim = mesh(new THREE.CylinderGeometry(0.31, 0.31, 0.11, 9), cream, 0, 2.39, 0.08)
+  grinch.add(hatBrim)
+  const cap = mesh(new THREE.ConeGeometry(0.29, 0.55, 7), greenLight, -0.08, 2.67, 0.03)
+  cap.rotation.z = 0.45
+  grinch.add(cap)
+  grinch.add(mesh(new THREE.IcosahedronGeometry(0.1, 1), cream, -0.24, 2.87, 0.03))
+
+  return { group, reindeer: [] }
+}
+
+function addSantaDriver(sleigh: THREE.Group): void {
+  const santa = new THREE.Group()
+  santa.position.set(0, 0, -0.22)
+  sleigh.add(santa)
+
+  const red = mat(0xc9192c, { roughness: 0.77 })
+  const redLight = mat(0xe12d35, { roughness: 0.7 })
+  const white = mat(0xfff3de, { roughness: 0.95 })
+  const beardShade = mat(0xdedbd4, { roughness: 0.96 })
+  const skin = mat(0xf3b690, { roughness: 0.88 })
+  const blush = mat(0xe88479, { roughness: 0.9 })
+  const brown = mat(0x40271e, { roughness: 0.83 })
+  const blue = mat(0x368ac1, { roughness: 0.35 })
+  const black = mat(0x131b25, { roughness: 0.55 })
+  const gold = mat(0xe6b948, { metalness: 0.55, roughness: 0.4 })
+
+  const body = mesh(new THREE.IcosahedronGeometry(0.49, 1), red, 0, 1.56, 0)
+  body.scale.set(1.14, 0.88, 0.9)
+  santa.add(body)
+  const chestFur = mesh(new THREE.IcosahedronGeometry(0.24, 1), white, 0, 1.53, 0.36)
+  chestFur.scale.set(0.8, 1.15, 0.43)
+  santa.add(chestFur)
+  santa.add(mesh(new THREE.BoxGeometry(0.76, 0.11, 0.58), brown, 0, 1.28, 0.03))
+  santa.add(mesh(new THREE.BoxGeometry(0.21, 0.17, 0.07), gold, 0, 1.28, 0.36))
+
+  const head = mesh(new THREE.IcosahedronGeometry(0.32, 1), skin, 0, 2.08, 0.14)
+  head.scale.set(1.1, 1.08, 0.93)
+  santa.add(head)
+  const backHair = mesh(new THREE.IcosahedronGeometry(0.33, 1), white, 0, 2.07, -0.08)
+  backHair.scale.set(1.12, 1.04, 0.58)
+  santa.add(backHair)
+  for (const side of [-1, 1]) {
+    const cheek = mesh(new THREE.IcosahedronGeometry(0.115, 1), blush, side * 0.235, 2.01, 0.36)
+    cheek.scale.set(1.1, 0.8, 0.62)
+    santa.add(cheek)
+    santa.add(mesh(new THREE.IcosahedronGeometry(0.075, 1), white, side * 0.13, 2.17, 0.407))
+    santa.add(mesh(new THREE.IcosahedronGeometry(0.046, 1), blue, side * 0.13, 2.17, 0.465))
+    santa.add(mesh(new THREE.IcosahedronGeometry(0.021, 1), black, side * 0.13, 2.17, 0.498))
+    const brow = mesh(new THREE.IcosahedronGeometry(0.105, 1), white, side * 0.13, 2.285, 0.42)
+    brow.scale.set(1.1, 0.32, 0.42)
+    brow.rotation.z = side * 0.2
+    santa.add(brow)
+  }
+  santa.add(mesh(new THREE.IcosahedronGeometry(0.104, 1), blush, 0, 2.05, 0.48))
+
+  const beard = mesh(new THREE.IcosahedronGeometry(0.34, 1), white, 0, 1.76, 0.32)
+  beard.scale.set(1.1, 0.93, 0.72)
+  santa.add(beard)
+  for (const side of [-1, 0, 1]) {
+    const tuft = mesh(new THREE.ConeGeometry(0.135, 0.34, 5), side === 0 ? white : beardShade, side * 0.2, 1.48, 0.39)
+    tuft.rotation.z = Math.PI + side * 0.16
+    santa.add(tuft)
+  }
+  for (const side of [-1, 1]) {
+    const moustache = mesh(new THREE.IcosahedronGeometry(0.14, 1), white, side * 0.125, 1.995, 0.46)
+    moustache.scale.set(1.15, 0.52, 0.7)
+    moustache.rotation.z = side * 0.25
+    santa.add(moustache)
+    const sideburn = mesh(new THREE.IcosahedronGeometry(0.12, 1), beardShade, side * 0.29, 1.91, 0.24)
+    sideburn.scale.set(0.7, 1.5, 0.8)
+    santa.add(sideburn)
+  }
+
+  const brim = mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.12, 10), white, 0, 2.38, 0.13)
+  brim.scale.z = 0.9
+  santa.add(brim)
+  const cap = mesh(new THREE.ConeGeometry(0.33, 0.55, 8), redLight, -0.08, 2.67, 0.06)
+  cap.rotation.z = 0.43
+  santa.add(cap)
+  santa.add(mesh(new THREE.IcosahedronGeometry(0.115, 1), white, -0.24, 2.89, 0.05))
+
+  for (const side of [-1, 1]) {
+    const arm = mesh(new THREE.IcosahedronGeometry(0.22, 1), red, side * 0.43, 1.59, 0.27)
+    arm.scale.set(0.82, 1.27, 0.82)
+    arm.rotation.z = side * 0.56
+    santa.add(arm)
+    santa.add(mesh(new THREE.IcosahedronGeometry(0.13, 1), white, side * 0.52, 1.42, 0.43))
+    santa.add(mesh(new THREE.IcosahedronGeometry(0.115, 1), brown, side * 0.52, 1.34, 0.5))
+  }
 }
 
 export function createReindeer(rudolph: boolean): ReindeerRig {

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { GameEngine } from './game/engine'
 import { seedLabel } from './game/rng'
 import { nextTerritoryLeader } from './game/territory'
-import { TIERS, otherCharacter, type Character, type HudSnapshot, type RunStats, type ScreenId, type TierId } from './game/types'
+import { TIERS, otherCharacter, type Character, type HudSnapshot, type RunStats, type ScreenId } from './game/types'
 import { MiniMap } from './ui/MiniMap'
 import { MobileControls } from './ui/MobileControls'
 
@@ -28,13 +28,33 @@ function powerIcon(power: string): string {
 }
 
 const POWER_COOLDOWNS = { elves: 24, jingle: 18, express: 55, sled: 22, trap: 15, steal: 60 }
+const HEROES: Character[] = ['santa', 'grinch']
+const HERO_DETAILS = {
+  santa: {
+    name: 'Santa', title: 'The festive force', description: 'Spread Christmas cheer across the town.',
+    passive: { name: 'North Pole Turf', description: 'Move 75% faster while driving on Santa territory.' },
+    powers: [
+      { key: 'Q', icon: 'elves', name: 'Call for Elves', description: 'Summon three elves for 9 seconds. They roam nearby and claim the ground they cross.' },
+      { key: 'E', icon: 'jingle', name: 'Jingle Bells', description: 'Ring a bell that stuns Grinch in range for 1.5 seconds. His sled can resist it.' },
+      { key: 'R', icon: 'express', name: 'Sleigh Express', description: 'Fly straight to the map edge, over buildings, and claim everything beneath your path.' },
+    ],
+  },
+  grinch: {
+    name: 'Grinch', title: 'The green takeover', description: 'Take back the town, one stolen street at a time.',
+    passive: { name: 'Greed is Good', description: 'Drive 30% faster. Stealing Santa territory gives you a brief extra speed burst.' },
+    powers: [
+      { key: 'Q', icon: 'sled', name: "Grinch's Sled", description: 'Rocket forward for 2.5 seconds, painting a wide trail and ignoring Jingle Bells.' },
+      { key: 'E', icon: 'trap', name: 'Chimney Trap', description: 'Drop a gift that explodes after 1 second or on contact, claiming a wide area and removing elves.' },
+      { key: 'R', icon: 'steal', name: 'Steal Christmas', description: 'Claim a huge circle around you. Santa caught inside is pulled inward and slowed.' },
+    ],
+  },
+}
 
 export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const engineRef = useRef<GameEngine | null>(null)
   const [engineView, setEngineView] = useState<GameEngine | null>(null)
   const [screen, setScreen] = useState<ScreenId>('title')
-  const [tier, setTier] = useState<TierId>('suburbs')
   const [character, setCharacter] = useState<Character>('santa')
   const [leader, setLeader] = useState<Character>('santa')
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD)
@@ -70,16 +90,43 @@ export default function App() {
 
   const play = () => {
     setLeader(character)
-    engineRef.current?.startRun(tier, character)
+    engineRef.current?.startRun('suburbs', character)
     setStats(null)
     setScreen('play')
     canvasRef.current?.focus({ preventScroll: true })
   }
 
-  const replay = (newTown: boolean) => {
+  const selectHero = (choice: Character) => {
+    setCharacter(choice)
+    engineRef.current?.startAttract('suburbs', choice)
+  }
+
+  const cycleHero = (direction: number) => {
+    const current = HEROES.indexOf(character)
+    selectHero(HEROES[(current + direction + HEROES.length) % HEROES.length])
+  }
+
+  useEffect(() => {
+    if (screen !== 'select') return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault()
+        const direction = event.key === 'ArrowRight' ? 1 : -1
+        setCharacter((previous) => {
+          const next = HEROES[(HEROES.indexOf(previous) + direction + HEROES.length) % HEROES.length]
+          engineRef.current?.startAttract('suburbs', next)
+          return next
+        })
+      }
+      if (event.key === 'Escape') setScreen('title')
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [screen])
+
+  const replay = () => {
     setLeader(character)
-    if (newTown) engineRef.current?.newTown()
-    else engineRef.current?.restartSeed()
+    engineRef.current?.restartSeed()
     setStats(null)
     setScreen('play')
     canvasRef.current?.focus({ preventScroll: true })
@@ -93,45 +140,43 @@ export default function App() {
       <canvas ref={canvasRef} className="game-canvas" tabIndex={-1} />
 
       {screen === 'title' && (
-        <div className={`start-screen theme-${character}`} data-testid="start-screen">
-          <div className="start-card">
-            <header className="menu-hero">
-              <div className="menu-kicker"><span>✦ Winter territory</span><span>Santa vs Grinch</span></div>
-              <h1><span>Santa</span><em>vs</em><span>Grinch</span></h1>
-              <p className="rules">Race across town. Claim the streets. Hold the larger share when the clock runs out.</p>
-              <div className="menu-rules"><span>✦ Reclaim rival territory</span><span>✦ Most cells wins</span><span>✦ Timed match</span></div>
-            </header>
-            <div className="menu-content">
-              <p className="selector-label"><span>01</span> Choose your side</p>
-              <div className="character-row" role="group" aria-label="Choose your character">
-                {(['santa', 'grinch'] as Character[]).map((choice) => (
-                  <button key={choice} className={`character-btn ${choice} ${character === choice ? 'active' : ''}`}
-                    data-testid={`character-${choice}`} aria-pressed={character === choice}
-                    onClick={() => { setCharacter(choice); engineRef.current?.startAttract(tier, choice) }}>
-                    <img className="character-icon" src={characterIcon(choice)} alt="" />
-                    <span className="character-details">
-                      <strong>{choice === 'santa' ? 'Santa' : 'Grinch'}</strong>
-                      <small>{choice === 'santa' ? 'Snow & sparkle' : 'Green takeover'}</small>
-                      <span className="character-pick">{character === choice ? 'Selected' : 'Choose side'}</span>
-                    </span>
-                  </button>
-                ))}
-              </div>
-              <p className="selector-label"><span>02</span> Choose your town</p>
-              <div className="tier-row">
-                {(Object.keys(TIERS) as TierId[]).map((id) => (
-                  <button key={id} className={`tier-btn ${tier === id ? 'active' : ''}`}
-                    aria-pressed={tier === id}
-                    onClick={() => { setTier(id); engineRef.current?.startAttract(id, character) }}>
-                    <strong>{TIERS[id].label}</strong><span>{formatTime(TIERS[id].time)} match</span>
-                  </button>
-                ))}
-              </div>
-              <button className="primary-btn" data-testid="play-button" onClick={play}>Start Match <span aria-hidden="true">➜</span></button>
-              <p className="controls-note">WASD or arrows to drive <span>✦</span> Esc for menu <span>✦</span> {character === 'santa' ? 'Q elves · E jingle · R express' : 'Q sled · E trap · R steal Christmas'}</p>
-            </div>
+        <div className="takeover-menu" data-testid="start-screen">
+          <div className="takeover-menu-panel">
+            <div className="takeover-brand"><span className="brand-slash brand-slash-top" aria-hidden="true" /><h1>TAKEOVER</h1><span className="brand-slash brand-slash-bottom" aria-hidden="true" /></div>
+            <p className="takeover-menu-caption">ONE TOWN <span>·</span> TWO RIVALS <span>·</span> CLAIM THE MOST TURF</p>
+            <nav className="takeover-nav" aria-label="Main menu">
+              <button className="takeover-nav-button featured" data-testid="open-hero-select" onClick={() => setScreen('select')}><span>Start Match</span><b aria-hidden="true">❯❯</b></button>
+              <button className="takeover-nav-button upcoming" disabled><span>Multiplayer</span><small>Coming soon</small></button>
+              <button className="takeover-nav-button upcoming" disabled><span>Quick Attack</span><small>Coming soon</small></button>
+              <button className="takeover-nav-button settings-link" onClick={() => setScreen('settings')}><span>Settings</span></button>
+            </nav>
+            <p className="takeover-menu-footer">❄ A snowy territory showdown <span>✦</span> More heroes on the way</p>
           </div>
+          <div className="takeover-map-badge" aria-hidden="true"><span>✦ Live arena</span><strong>Snowy Suburbs</strong></div>
         </div>
+      )}
+
+      {screen === 'select' && (
+        <div className={`hero-select-screen hero-${character}`} data-testid="hero-select-screen">
+          <header className="hero-select-header">
+            <button className="hero-back" onClick={() => setScreen('title')}>❮ <span>Back</span></button>
+            <div className="hero-select-heading"><span>TAKEOVER</span><h1>Choose Your Hero</h1><small>{HEROES.indexOf(character) + 1} / {HEROES.length}</small></div>
+            <div className="hero-match-tag">Solo match <span>·</span> Snowy Suburbs</div>
+          </header>
+          <div className="hero-select-main">
+            <div className="hero-showcase">
+              <button className="hero-arrow previous" aria-label="Previous hero" onClick={() => cycleHero(-1)}>❮</button>
+              <div className="hero-showcase-art"><span className="hero-aura" aria-hidden="true" /><img key={character} src={characterIcon(character)} alt={`${HERO_DETAILS[character].name} portrait`} /><span className="hero-showcase-label">{HERO_DETAILS[character].title}</span></div>
+              <button className="hero-arrow next" aria-label="Next hero" onClick={() => cycleHero(1)}>❯</button>
+            </div>
+            <div className="hero-info"><span className="hero-info-kicker">✦ Select your driver</span><h2>{HERO_DETAILS[character].name}</h2><p>{HERO_DETAILS[character].description}</p><div className="hero-passive"><img src={powerIcon(character === 'santa' ? 'turf' : 'greed')} alt="" /><div><span>Passive</span><strong>{HERO_DETAILS[character].passive.name}</strong><small>{HERO_DETAILS[character].passive.description}</small></div></div><div className="hero-powers">{HERO_DETAILS[character].powers.map((power) => <div className="hero-power" key={power.key}><img src={powerIcon(power.icon)} alt="" /><b>{power.key}</b><span><strong>{power.name}</strong><small>{power.description}</small></span></div>)}</div></div>
+          </div>
+          <footer className="hero-select-footer"><div className="hero-tiles" role="group" aria-label="Choose your hero">{HEROES.map((hero) => <button key={hero} className={`hero-tile ${hero} ${character === hero ? 'selected' : ''}`} data-testid={`character-${hero}`} aria-pressed={character === hero} onClick={() => selectHero(hero)}><img src={characterIcon(hero)} alt="" /><strong>{HERO_DETAILS[hero].name}</strong></button>)}</div><button className="hero-start" data-testid="play-button" onClick={play}>Start Match <span aria-hidden="true">❯❯</span></button></footer>
+        </div>
+      )}
+
+      {screen === 'settings' && (
+        <div className="takeover-settings-screen" data-testid="settings-screen"><div className="takeover-settings-card"><button className="hero-back" onClick={() => setScreen('title')}>❮ <span>Back</span></button><span className="settings-kicker">TAKEOVER / OPTIONS</span><h1>Settings</h1><p>Set the sound for your next run through town.</p><button className="setting-row" data-testid="bgm-toggle" role="switch" aria-checked={hud.musicOn} onClick={() => engineRef.current?.toggleMusic()}><span><strong>Background music</strong><small>Festive music during the match</small></span><span className={`setting-switch ${hud.musicOn ? 'on' : ''}`}><i /></span></button><span className="settings-status">BGM {hud.musicOn ? 'ON' : 'OFF'}</span></div></div>
       )}
 
       {screen === 'play' && (
@@ -233,8 +278,8 @@ export default function App() {
                 </div>
                 <div className="pause-actions">
                   <button className="primary-btn" onClick={() => { engineRef.current?.setMenuOpen(false); canvasRef.current?.focus({ preventScroll: true }) }}>Resume Match <span aria-hidden="true">➜</span></button>
-                  <button className="ghost-btn" onClick={() => replay(true)}>New Town</button>
-                  <button className="ghost-btn" onClick={() => { engineRef.current?.quitToTitle(); setScreen('title') }}>Quit to Title</button>
+                  <button className="ghost-btn" onClick={replay}>Restart Match</button>
+                  <button className="ghost-btn" onClick={() => { engineRef.current?.quitToTitle(); setScreen('title') }}>Main Menu</button>
                 </div>
                 <div className="pause-settings">
                   <button className="ghost-btn" onClick={() => engineRef.current?.toggleMusic()}>♫ Music <strong>{hud.musicOn ? 'On' : 'Off'}</strong></button>
@@ -249,25 +294,26 @@ export default function App() {
       {screen === 'result' && stats && (
         <div className={`end-screen result-${resultMood} winner-${stats.winner}`} data-testid="result-screen">
           <div className="end-card">
-            <p className="overlay-kicker">✦ {stats.tierLabel} · {seedLabel(stats.seed)} · Match complete</p>
-            <div className="result-hero">
-              <span className="result-spark spark-left" aria-hidden="true">✦</span>
-              <div className={`result-portrait ${stats.winner === 'draw' ? 'draw-portraits' : ''}`}>
-                {stats.winner === 'draw' ? (
-                  <><img src={characterIcon('santa')} alt="Santa" /><img src={characterIcon('grinch')} alt="Grinch" /></>
-                ) : (
-                  <img src={characterIcon(stats.winner)} alt={stats.winner === 'santa' ? 'Santa' : 'Grinch'} />
-                )}
+            <div className="result-header"><span className="result-brand">TAKEOVER</span><span className="result-match-label">✦ {stats.tierLabel} · {seedLabel(stats.seed)} · Match complete</span></div>
+            <div className="result-body">
+              <div className="result-hero">
+                <span className="result-spark spark-left" aria-hidden="true">✦</span>
+                <div className={`result-portrait ${stats.winner === 'draw' ? 'draw-portraits' : ''}`}>
+                  {stats.winner === 'draw' ? (
+                    <><img src={characterIcon('santa')} alt="Santa" /><img src={characterIcon('grinch')} alt="Grinch" /></>
+                  ) : (
+                    <img src={characterIcon(stats.winner)} alt={stats.winner === 'santa' ? 'Santa' : 'Grinch'} />
+                  )}
+                </div>
+                <span className="result-spark spark-right" aria-hidden="true">✧</span>
               </div>
-              <span className="result-spark spark-right" aria-hidden="true">✧</span>
+              <div className="result-copy"><span className="result-eyebrow">{stats.winner === 'draw' ? 'The town holds its ground' : `${stats.winner === 'santa' ? 'Santa' : 'Grinch'} takes the town`}</span><h1>{outcome}</h1><p className="result-winner-line">{stats.winner === 'draw' ? 'The town is evenly divided.' : `${stats.winner === 'santa' ? 'Santa' : 'Grinch'} claims the town!`}</p><p className="result-summary">The clock has run out. The larger share of the town wins.</p></div>
             </div>
-            <h1>{outcome}</h1>
-            <p className="result-winner-line">{stats.winner === 'draw' ? 'The town is evenly divided.' : `${stats.winner === 'santa' ? 'Santa' : 'Grinch'} claims the town!`}</p>
-            <p className="result-final-scores"><span>Santa {stats.santa.toFixed(1)}%</span><span aria-hidden="true">✦</span><span>Grinch {stats.grinch.toFixed(1)}%</span></p>
+            <div className="result-final-scores"><div className="result-score santa"><img src={characterIcon('santa')} alt="" /><span><small>Final territory</small><strong>Santa</strong></span><b>{stats.santa.toFixed(1)}%</b></div><div className="result-score grinch"><img src={characterIcon('grinch')} alt="" /><span><small>Final territory</small><strong>Grinch</strong></span><b>{stats.grinch.toFixed(1)}%</b></div></div>
             <div className="end-actions">
-              <button className="primary-btn" onClick={() => replay(false)}>Replay Town <span aria-hidden="true">➜</span></button>
-              <button className="ghost-btn" onClick={() => replay(true)}>New Town</button>
-              <button className="ghost-btn" onClick={() => { engineRef.current?.quitToTitle(); setScreen('title') }}>Choose Side</button>
+              <button className="primary-btn" onClick={replay}>Replay Match <span aria-hidden="true">➜</span></button>
+              <button className="ghost-btn" onClick={() => { engineRef.current?.quitToTitle(); setScreen('select') }}>Choose Hero</button>
+              <button className="ghost-btn" onClick={() => { engineRef.current?.quitToTitle(); setScreen('title') }}>Main Menu</button>
             </div>
           </div>
         </div>

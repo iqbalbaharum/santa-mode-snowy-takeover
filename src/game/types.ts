@@ -1,7 +1,7 @@
 export type TierId = 'suburbs' | 'downtown' | 'blizzard'
 export type Character = 'santa' | 'grinch'
 export type Owner = 0 | 1 | 2
-export type ScreenId = 'title' | 'play' | 'result'
+export type ScreenId = 'title' | 'select' | 'settings' | 'play' | 'result'
 
 export interface TierConfig {
   id: TierId
