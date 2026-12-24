@@ -26,6 +26,7 @@ import {
 } from './models'
 import { randomSeed } from './rng'
 import { matchWinner, resolveOwner } from './territory'
+import { TRAP_TRIGGER_RADIUS, trapTriggered } from './trap'
 import {
   TIERS,
   otherCharacter,
@@ -50,7 +51,15 @@ const STEAL_RADIUS = 38
 type SantaPower = 'elves' | 'jingle' | 'express'
 type GrinchPower = 'sled' | 'trap' | 'steal'
 interface ElfScout { group: THREE.Group; angle: number; orbit: number; life: number }
-interface GiftTrap { group: THREE.Group; x: number; z: number; fuse: number }
+interface GiftTrap { group: THREE.Group; x: number; z: number; fuse: number; ownerClear: boolean }
+interface TrapExplosion {
+  group: THREE.Group
+  shards: THREE.InstancedMesh
+  flash: THREE.Mesh
+  cloud: THREE.Mesh
+  particles: { x: number; y: number; z: number; vx: number; vy: number; vz: number; spin: number; size: number }[]
+  life: number
+}
 const GRINCH_BUILDING_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x7ba85c, roughness: 0.82 })
 const GRINCH_TREE_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x50873e, roughness: 0.86 })
 const SANTA_ACTOR_MATERIAL = new THREE.MeshStandardMaterial({ color: 0xd5f0fb, roughness: 0.7 })
@@ -224,6 +233,7 @@ export class GameEngine {
   private santaPull = 0
   private stealCharge: { x: number; z: number; radius: number; time: number } | null = null
   private giftTraps: GiftTrap[] = []
+  private trapExplosions: TrapExplosion[] = []
   private grinchTrailX = 0
   private grinchTrailZ = 0
   private grinchRings: { mesh: THREE.Mesh; life: number; duration: number }[] = []
@@ -509,6 +519,20 @@ export class GameEngine {
     this.renderer.setSize(width, height, false)
   }
 
+  renderHeroPreview(scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget, pixels: Uint8Array): void {
+    if (this.disposed) return
+    const previousTarget = this.renderer.getRenderTarget()
+    const previousColor = this.renderer.getClearColor(new THREE.Color()).clone()
+    const previousAlpha = this.renderer.getClearAlpha()
+    this.renderer.setRenderTarget(target)
+    this.renderer.setClearColor(0x000000, 0)
+    this.renderer.clear()
+    this.renderer.render(scene, camera)
+    this.renderer.readRenderTargetPixels(target, 0, 0, target.width, target.height, pixels)
+    this.renderer.setRenderTarget(previousTarget)
+    this.renderer.setClearColor(previousColor, previousAlpha)
+  }
+
   private loop = (): void => {
     if (!this.running || this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
@@ -729,13 +753,19 @@ export class GameEngine {
       const bow = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.13, 6, 12), new THREE.MeshStandardMaterial({ color: 0xf8d56a, metalness: 0.2 }))
       bow.position.y = 2.45
       bow.rotation.x = Math.PI / 2
-      group.add(box, ribbon, bow)
+      const triggerRing = new THREE.Mesh(
+        new THREE.RingGeometry((TRAP_TRIGGER_RADIUS - 0.25) / 0.8, TRAP_TRIGGER_RADIUS / 0.8, 64),
+        new THREE.MeshBasicMaterial({ color: 0xa8ed67, transparent: true, opacity: 0.48, side: THREE.DoubleSide, depthWrite: false }),
+      )
+      triggerRing.rotation.x = -Math.PI / 2
+      triggerRing.position.y = 0.08
+      group.add(box, ribbon, bow, triggerRing)
       const trapX = grinch.x - Math.sin(grinch.heading) * 2 + Math.cos(grinch.heading) * 4
       const trapZ = grinch.z - Math.cos(grinch.heading) * 2 - Math.sin(grinch.heading) * 4
       group.position.set(trapX, 0, trapZ)
       group.scale.setScalar(0.8)
       this.world.add(group)
-      this.giftTraps.push({ group, x: trapX, z: trapZ, fuse: 1 })
+      this.giftTraps.push({ group, x: trapX, z: trapZ, fuse: 1, ownerClear: false })
       this.audio.trapDrop()
       this.showAlert('Fake present planted!', 1.2)
     } else {
@@ -756,6 +786,85 @@ export class GameEngine {
     mesh.position.set(x, 0.44, z)
     this.world.add(mesh)
     this.grinchRings.push({ mesh, life: duration, duration })
+  }
+
+  private spawnTrapExplosion(x: number, z: number): void {
+    const group = new THREE.Group()
+    group.position.set(x, 0, z)
+    const shards = new THREE.InstancedMesh(
+      new THREE.OctahedronGeometry(0.55, 0),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false, toneMapped: false }),
+      56,
+    )
+    shards.frustumCulled = false
+    shards.renderOrder = 4
+    const colors = [0xb7ff4b, 0x5bdf22, 0x218c1b, 0xeaff8b]
+    const particles = Array.from({ length: shards.count }, (_, i) => {
+      const angle = Math.random() * Math.PI * 2
+      const speed = 6 + Math.random() * 12
+      shards.setColorAt(i, new THREE.Color(colors[i % colors.length]))
+      return {
+        x: Math.cos(angle) * Math.random() * 1.5,
+        y: 0.7 + Math.random() * 2.4,
+        z: Math.sin(angle) * Math.random() * 1.5,
+        vx: Math.cos(angle) * speed,
+        vy: 5 + Math.random() * 10,
+        vz: Math.sin(angle) * speed,
+        spin: Math.random() * Math.PI * 2,
+        size: 0.45 + Math.random() * 0.9,
+      }
+    })
+    const flash = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1, 1),
+      new THREE.MeshBasicMaterial({ color: 0xcaff55, transparent: true, opacity: 0.8, depthWrite: false, fog: false, toneMapped: false }),
+    )
+    flash.position.y = 2.1
+    flash.scale.setScalar(0.2)
+    flash.renderOrder = 5
+    const cloud = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(1, 0),
+      new THREE.MeshBasicMaterial({ color: 0x34b729, transparent: true, opacity: 0.45, depthWrite: false, fog: false, toneMapped: false }),
+    )
+    cloud.position.y = 2.8
+    cloud.scale.setScalar(0.2)
+    cloud.renderOrder = 3
+    group.add(cloud, flash, shards)
+    this.world.add(group)
+    this.trapExplosions.push({ group, shards, flash, cloud, particles, life: 0.95 })
+  }
+
+  private updateTrapExplosions(dt: number): void {
+    for (let i = this.trapExplosions.length - 1; i >= 0; i -= 1) {
+      const blast = this.trapExplosions[i]
+      blast.life -= dt
+      if (blast.life <= 0) {
+        this.world.remove(blast.group)
+        disposeObject(blast.group)
+        this.trapExplosions.splice(i, 1)
+        continue
+      }
+      const progress = 1 - blast.life / 0.95
+      blast.flash.scale.setScalar(0.2 + Math.min(progress * 22, 5))
+      ;(blast.flash.material as THREE.MeshBasicMaterial).opacity = 0.8 * Math.max(0, 1 - progress * 3)
+      blast.cloud.scale.setScalar(0.2 + progress * 7)
+      blast.cloud.position.y = 2.8 + progress * 4
+      ;(blast.cloud.material as THREE.MeshBasicMaterial).opacity = 0.45 * (1 - progress)
+      ;(blast.shards.material as THREE.MeshBasicMaterial).opacity = Math.min(1, blast.life * 2)
+      for (let j = 0; j < blast.particles.length; j += 1) {
+        const bit = blast.particles[j]
+        bit.x += bit.vx * dt
+        bit.y = Math.max(0.2, bit.y + bit.vy * dt)
+        bit.z += bit.vz * dt
+        bit.vy -= 20 * dt
+        bit.spin += 7 * dt
+        this.dummy.position.set(bit.x, bit.y, bit.z)
+        this.dummy.rotation.set(bit.spin, bit.spin * 0.7, bit.spin * 0.4)
+        this.dummy.scale.setScalar(bit.size * Math.min(1, blast.life * 3))
+        this.dummy.updateMatrix()
+        blast.shards.setMatrixAt(j, this.dummy.matrix)
+      }
+      blast.shards.instanceMatrix.needsUpdate = true
+    }
   }
 
   private updateGrinchPowers(dt: number): void {
@@ -792,10 +901,13 @@ export class GameEngine {
       trap.fuse -= dt
       trap.group.rotation.y += dt * 1.5
       trap.group.scale.setScalar(0.8 + Math.sin(trap.fuse * 18) * 0.04)
-      const triggered = Math.hypot(santa.x - trap.x, santa.z - trap.z) < 3.5 || this.elves.some((elf) => Math.hypot(elf.group.position.x - trap.x, elf.group.position.z - trap.z) < 3.5)
+      const grinch = this.grinchActor()
+      if (Math.hypot(grinch.x - trap.x, grinch.z - trap.z) > TRAP_TRIGGER_RADIUS) trap.ownerClear = true
+      const triggered = trapTriggered(trap, santa, grinch, this.elves.map((elf) => elf.group.position))
       if (trap.fuse <= 0 || triggered) {
         this.claimArea(trap.x, trap.z, TRAP_RADIUS, 2)
         this.addGrinchRing(trap.x, trap.z, TRAP_RADIUS, 0.8)
+        this.spawnTrapExplosion(trap.x, trap.z)
         for (let j = this.elves.length - 1; j >= 0; j -= 1) {
           const elf = this.elves[j]
           if (Math.hypot(elf.group.position.x - trap.x, elf.group.position.z - trap.z) <= TRAP_RADIUS) {
@@ -811,6 +923,7 @@ export class GameEngine {
         this.showAlert('Chimney Trap exploded!', 1.5)
       }
     }
+    this.updateTrapExplosions(dt)
     for (let i = this.grinchRings.length - 1; i >= 0; i -= 1) {
       const ring = this.grinchRings[i]
       ring.life -= dt
@@ -1846,6 +1959,7 @@ export class GameEngine {
     this.santaPull = 0
     this.stealCharge = null
     this.giftTraps = []
+    this.trapExplosions = []
     this.grinchRings = []
     this.grinchTrailX = this.grinchActor().x
     this.grinchTrailZ = this.grinchActor().z
@@ -2366,6 +2480,7 @@ export class GameEngine {
     this.stars = null
     this.festiveBits = []
     this.burstRings = []
+    this.trapExplosions = []
     this.sleigh = null
     this.computerSleigh = null
     this.grinchRocketFx = null

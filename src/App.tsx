@@ -5,6 +5,7 @@ import { nextTerritoryLeader } from './game/territory'
 import { TIERS, otherCharacter, type Character, type HudSnapshot, type RunStats, type ScreenId } from './game/types'
 import { MiniMap } from './ui/MiniMap'
 import { MobileControls } from './ui/MobileControls'
+import { HeroPreview } from './ui/HeroPreview'
 
 const INITIAL_HUD: HudSnapshot = {
   santa: 0, grinch: 0, timeLeft: 88, playerCharacter: 'santa', seed: 1,
@@ -44,7 +45,7 @@ const HERO_DETAILS = {
     passive: { name: 'Greed is Good', description: 'Drive 30% faster. Stealing Santa territory gives you a brief extra speed burst.' },
     powers: [
       { key: 'Q', icon: 'sled', name: "Grinch's Sled", description: 'Rocket forward for 2.5 seconds, painting a wide trail and ignoring Jingle Bells.' },
-      { key: 'E', icon: 'trap', name: 'Chimney Trap', description: 'Drop a gift that explodes after 1 second or on contact, claiming a wide area and removing elves.' },
+      { key: 'E', icon: 'trap', name: 'Chimney Trap', description: 'Drop a gift with an 8-unit trigger ring. Either hero or an elf can set it off; it also explodes after 1 second.' },
       { key: 'R', icon: 'steal', name: 'Steal Christmas', description: 'Claim a huge circle around you. Santa caught inside is pulled inward and slowed.' },
     ],
   },
@@ -166,7 +167,7 @@ export default function App() {
           <div className="hero-select-main">
             <div className="hero-showcase">
               <button className="hero-arrow previous" aria-label="Previous hero" onClick={() => cycleHero(-1)}>❮</button>
-              <div className="hero-showcase-art"><span className="hero-aura" aria-hidden="true" /><img key={character} src={characterIcon(character)} alt={`${HERO_DETAILS[character].name} portrait`} /><span className="hero-showcase-label">{HERO_DETAILS[character].title}</span></div>
+              <div className="hero-showcase-art"><HeroPreview character={character} engine={engineView} /><span className="hero-showcase-label">{HERO_DETAILS[character].title}</span></div>
               <button className="hero-arrow next" aria-label="Next hero" onClick={() => cycleHero(1)}>❯</button>
             </div>
             <div className="hero-info"><span className="hero-info-kicker">✦ Select your driver</span><h2>{HERO_DETAILS[character].name}</h2><p>{HERO_DETAILS[character].description}</p><div className="hero-passive"><img src={powerIcon(character === 'santa' ? 'turf' : 'greed')} alt="" /><div><span>Passive</span><strong>{HERO_DETAILS[character].passive.name}</strong><small>{HERO_DETAILS[character].passive.description}</small></div></div><div className="hero-powers">{HERO_DETAILS[character].powers.map((power) => <div className="hero-power" key={power.key}><img src={powerIcon(power.icon)} alt="" /><b>{power.key}</b><span><strong>{power.name}</strong><small>{power.description}</small></span></div>)}</div></div>
